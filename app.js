@@ -1,4 +1,4 @@
-/* 食在校園 v6：串接 Firebase Firestore 即時雲端同步評論；保留四種資料結構演算法。 */
+/* 食在校園 v6：全功能雲端即時同步版（新增/編輯店家、新增/編輯評論、知名度數據、匯入/還原皆同步至 Firebase） */
 (() => {
   'use strict';
   const STORAGE_KEY = 'campus_eats_demo_v5';
@@ -68,7 +68,7 @@
     return upgraded;
   }
 
-  function loadData() {
+  function loadLocalData() {
     try {
       const current = localStorage.getItem(STORAGE_KEY);
       if (current) {
@@ -85,30 +85,51 @@
     return clone(window.DEMO_DATA);
   }
 
-  let baseData = loadData();
-  let cloudReviews = [];
-  let data = clone(baseData);
+  let localBaseData = loadLocalData();
+  let cloudStores = new Map();
+  let cloudReviews = new Map();
+  let reviewDocIdMap = new Map();
+  let cloudReviewers = new Map();
+  let data = clone(window.db ? window.DEMO_DATA : localBaseData);
   let model = new window.FoodModel(data);
   let currentCategory = '全部';
   let activeStore = null;
   let reviewOrder = 'new';
   let recommendationsVisible = false;
   let justSubmittedReview = false;
+  let justSubmittedAdmin = false;
   let toastTimer;
 
   function rebuildMergedData() {
-    const merged = clone(baseData);
-    const existingIds = new Set(merged.reviews.map(r => r.id));
-    for (const cr of cloudReviews) {
-      if (!existingIds.has(cr.id) && merged.restaurants.some(s => s.id === cr.store_id)) {
-        merged.reviews.push(cr);
-        existingIds.add(cr.id);
-      }
-      if (cr.nickname && !Object.hasOwn(merged.reviewers, cr.nickname)) {
-        merged.reviewers[cr.nickname] = { likes: 0, views: 0 };
+    const seed = clone(window.db ? window.DEMO_DATA : localBaseData);
+
+    const storeMap = new Map();
+    for (const s of seed.restaurants) storeMap.set(s.id, s);
+    for (const [id, cs] of cloudStores.entries()) storeMap.set(id, cs);
+
+    const reviewMap = new Map();
+    for (const r of seed.reviews) {
+      if (storeMap.has(r.store_id)) reviewMap.set(r.id, r);
+    }
+    for (const [id, cr] of cloudReviews.entries()) {
+      if (storeMap.has(cr.store_id)) reviewMap.set(id, cr);
+    }
+
+    const mergedReviewers = clone(seed.reviewers);
+    for (const [name, metrics] of cloudReviewers.entries()) {
+      mergedReviewers[name] = { likes: metrics.likes, views: metrics.views };
+    }
+    for (const r of reviewMap.values()) {
+      if (r.nickname && !Object.hasOwn(mergedReviewers, r.nickname)) {
+        mergedReviewers[r.nickname] = { likes: 0, views: 0 };
       }
     }
-    data = merged;
+
+    data = {
+      restaurants: Array.from(storeMap.values()),
+      reviews: Array.from(reviewMap.values()),
+      reviewers: mergedReviewers
+    };
   }
 
   function toast(message) {
@@ -119,12 +140,11 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 3100);
   }
 
-  function persist() {
+  function persistLocal() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(baseData));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(localBaseData));
       return true;
     } catch (_) {
-      toast('目前無法寫入瀏覽器儲存空間；重新整理後本機設定可能消失');
       return false;
     }
   }
@@ -135,9 +155,14 @@
     renderCategories();
     renderStores();
     renderDebug();
-    renderReviewers();
-    renderAdminStores();
-    renderAdminReviews();
+
+    const adminOpen = !$('admin-modal').classList.contains('hidden');
+    const editingAdmin = adminOpen && $('admin-modal').contains(document.activeElement) && !justSubmittedAdmin;
+    renderReviewers(!editingAdmin);
+    renderAdminStores(!editingAdmin);
+    renderAdminReviews(!editingAdmin);
+    justSubmittedAdmin = false;
+
     renderFameRanking();
     if (recommendationsVisible) renderRecommendation();
     if (activeStore && !model.getStore(activeStore)) closeModal();
@@ -195,15 +220,17 @@
     $('hash-debug').textContent = model.hashBuckets().map(b => `${String(b.index).padStart(2, '0')} │ ${b.keys.length ? b.keys.join(' → ') : '（空）'}`).join('\n');
   }
 
-  function renderReviewers() {
+  function renderReviewers(refillInputs = true) {
     const select = $('reviewer-select');
     const old = select.value;
     const names = Object.keys(data.reviewers);
     select.innerHTML = names.map(name => `<option value="${html(name)}">${html(name)}</option>`).join('');
     if (names.includes(old)) select.value = old;
-    const record = data.reviewers[select.value] || { likes: 0, views: 0 };
-    $('reviewer-likes').value = record.likes;
-    $('reviewer-views').value = record.views;
+    if (refillInputs) {
+      const record = data.reviewers[select.value] || { likes: 0, views: 0 };
+      $('reviewer-likes').value = record.likes;
+      $('reviewer-views').value = record.views;
+    }
     renderReviewerPreview();
   }
 
@@ -222,15 +249,15 @@
     const s = model.calculateFame(count, likes, views);
     $('reviewer-preview').innerHTML = `<div class="fame-preview-header"><span>即時試算知名度</span><strong>${s.fame.toFixed(1)} / 100</strong></div>
       <div class="fame-breakdown"><span>評論 ${count} 則 → ${s.reviewPoints.toFixed(1)} / 40 分</span><span>獲讚 ${likes} 次 → ${s.likePoints.toFixed(1)} / 40 分</span><span>瀏覽 ${views} 次 → ${s.viewPoints.toFixed(1)} / 20 分</span></div>
-      <small>推薦加權倍率：${(1 + s.fame / 25).toFixed(2)} 倍 · 按「儲存」後更新推薦</small>`;
+      <small>推薦加權倍率：${(1 + s.fame / 25).toFixed(2)} 倍 · 按「儲存」後同步更新所有人的推薦</small>`;
   }
 
-  function renderAdminStores() {
+  function renderAdminStores(refillInputs = true) {
     const select = $('admin-store-select');
     const old = select.value;
     select.innerHTML = data.restaurants.map(s => `<option value="${html(s.id)}">${html(s.name)}（${html(s.id)}）</option>`).join('');
     if (data.restaurants.some(s => s.id === old)) select.value = old;
-    fillStoreEditor();
+    if (refillInputs) fillStoreEditor();
   }
 
   function fillStoreEditor() {
@@ -243,13 +270,13 @@
     $('edit-store-description').value = store?.description || '';
   }
 
-  function renderAdminReviews() {
+  function renderAdminReviews(refillInputs = true) {
     const select = $('admin-review-select');
     const old = select.value;
     const ordered = window.DS.mergeSort(data.reviews, (a,b)=>b.id-a.id);
     select.innerHTML = ordered.map(r => `<option value="${r.id}">#${r.id} · ${html(model.getStore(r.store_id)?.name || '店家')} · ${html(r.nickname)} · ${r.rating}★</option>`).join('');
     if (data.reviews.some(r => String(r.id) === old)) select.value = old;
-    fillReviewEditor();
+    if (refillInputs) fillReviewEditor();
   }
 
   function fillReviewEditor() {
@@ -323,9 +350,34 @@
           <div class="field-group"><label for="review-date">評論日期</label><input id="review-date" type="date" required value="${todayLocal()}"></div>
           <div class="field-group"><label for="review-price">本次消費金額（NT$）</label><input id="review-price" type="number" min="1" max="99999" step="1" inputmode="numeric" required placeholder="例如：120"></div>
         </div><div class="field-group" style="margin-top:12px"><label for="review-comment">文字評論</label><textarea id="review-comment" required maxlength="500" placeholder="寫下你對這間店的想法…"></textarea></div>
-        <p class="inline-note">已啟用雲端同步：送出評論後將即時儲存至 Firebase 資料庫，所有開啟網頁的人都能看到你的評論與均價更新。</p>
+        <p class="inline-note">已啟用全站雲端同步：送出評論、修改店家或調整數據後，所有開啟網頁的人都會即時看到更新。</p>
         <button type="submit" class="btn btn-primary">送出評論 →</button></form>
       </div>`;
+  }
+
+  function redrawModalKeepingDraft() {
+    if (!activeStore) return;
+    const modalPanel = $('store-modal')?.querySelector('.modal-panel');
+    const scrollTop = modalPanel ? modalPanel.scrollTop : 0;
+    const draft = !justSubmittedReview && $('add-review-form') ? {
+      nickname: $('review-nickname')?.value || '',
+      rating: $('review-rating')?.value || '5',
+      date: $('review-date')?.value || todayLocal(),
+      price: $('review-price')?.value || '',
+      comment: $('review-comment')?.value || ''
+    } : null;
+
+    renderModal();
+    justSubmittedReview = false;
+
+    if (draft && $('add-review-form')) {
+      $('review-nickname').value = draft.nickname;
+      $('review-rating').value = draft.rating;
+      $('review-date').value = draft.date;
+      $('review-price').value = draft.price;
+      $('review-comment').value = draft.comment;
+    }
+    if (modalPanel) modalPanel.scrollTop = scrollTop;
   }
 
   function openModal(id) {
@@ -361,20 +413,49 @@
     $('open-admin').focus();
   }
 
-  function updateAfterChange(message, redrawModal = false) {
+  function updateLocalFallback(message, redrawModal = false) {
     rebuildMergedData();
-    persist();
+    persistLocal();
     refresh();
     if (redrawModal) renderModal();
     toast(message);
   }
 
-  // ---- 串接 Firebase Firestore 即時監聽 ----
+  // ---- 串接 Firebase Firestore 全資料表即時監聽 ----
   function initFirebaseSync() {
     if (!window.db) return;
+
+    // 1. 監聽店家新增與編輯
+    window.db.collection('restaurants').onSnapshot(
+      snapshot => {
+        const nextStores = new Map();
+        snapshot.forEach(doc => {
+          const d = doc.data();
+          const id = typeof d?.id === 'string' ? d.id : doc.id;
+          if (!/^R\d{3,7}$/.test(id) || typeof d?.name !== 'string' || !d.name || d.name.length > 60 ||
+              typeof d?.category !== 'string' || !d.category || d.category.length > 30 ||
+              !['清淡','濃郁','辣味'].includes(d?.taste)) return;
+          nextStores.set(id, {
+            id,
+            name: d.name.slice(0, 60),
+            category: d.category.slice(0, 30),
+            taste: d.taste,
+            description: typeof d.description === 'string' ? d.description.slice(0, 200) : ''
+          });
+        });
+        cloudStores = nextStores;
+        rebuildMergedData();
+        refresh();
+        redrawModalKeepingDraft();
+      },
+      err => console.error('restaurants 同步失敗：', err)
+    );
+
+    // 2. 監聽評論新增與編輯
     window.db.collection('reviews').onSnapshot(
       snapshot => {
-        const list = [];
+        const nextReviews = new Map();
+        const nextDocIds = new Map();
         snapshot.forEach(doc => {
           const d = doc.data();
           if (!d || typeof d.store_id !== 'string' || typeof d.nickname !== 'string' || typeof d.comment !== 'string') return;
@@ -383,7 +464,7 @@
           const id = Number.isSafeInteger(d.id) && d.id > 0 ? d.id : null;
           const date = typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d.date) ? d.date : `${todayLocal()}T12:00:00+08:00`;
           if (!id || !Number.isInteger(rating) || rating < 1 || rating > 5 || !Number.isSafeInteger(price) || price < 1 || price > 99999) return;
-          list.push({
+          nextReviews.set(id, {
             id,
             store_id: d.store_id,
             nickname: d.nickname.slice(0, 30),
@@ -392,39 +473,54 @@
             comment: d.comment.slice(0, 500),
             date
           });
+          nextDocIds.set(id, doc.id);
         });
-        cloudReviews = list;
+        cloudReviews = nextReviews;
+        reviewDocIdMap = nextDocIds;
         rebuildMergedData();
         refresh();
-
-        if (activeStore) {
-          const modalPanel = $('store-modal')?.querySelector('.modal-panel');
-          const scrollTop = modalPanel ? modalPanel.scrollTop : 0;
-          const draft = !justSubmittedReview && $('add-review-form') ? {
-            nickname: $('review-nickname')?.value || '',
-            rating: $('review-rating')?.value || '5',
-            date: $('review-date')?.value || todayLocal(),
-            price: $('review-price')?.value || '',
-            comment: $('review-comment')?.value || ''
-          } : null;
-
-          renderModal();
-          justSubmittedReview = false;
-
-          if (draft && $('add-review-form')) {
-            $('review-nickname').value = draft.nickname;
-            $('review-rating').value = draft.rating;
-            $('review-date').value = draft.date;
-            $('review-price').value = draft.price;
-            $('review-comment').value = draft.comment;
-          }
-          if (modalPanel) modalPanel.scrollTop = scrollTop;
-        }
+        redrawModalKeepingDraft();
       },
-      err => {
-        console.error('Firestore 同步失敗：', err);
-      }
+      err => console.error('reviews 同步失敗：', err)
     );
+
+    // 3. 監聽評論者知名度數據（獲讚數、瀏覽數）
+    window.db.collection('reviewers').onSnapshot(
+      snapshot => {
+        const nextReviewers = new Map();
+        snapshot.forEach(doc => {
+          const d = doc.data();
+          const nickname = typeof d?.nickname === 'string' ? d.nickname : decodeURIComponent(doc.id);
+          const likes = Number(d?.likes);
+          const views = Number(d?.views);
+          if (!nickname || nickname.length > 30 || !Number.isInteger(likes) || likes < 0 || likes > 100000 ||
+              !Number.isInteger(views) || views < 0 || views > 10000000) return;
+          nextReviewers.set(nickname, { likes, views });
+        });
+        cloudReviewers = nextReviewers;
+        rebuildMergedData();
+        refresh();
+        redrawModalKeepingDraft();
+      },
+      err => console.error('reviewers 同步失敗：', err)
+    );
+  }
+
+  async function withButtonLock(form, loadingText, fn) {
+    const btn = form?.querySelector('button[type="submit"]');
+    const originalText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = loadingText;
+    }
+    try {
+      await fn();
+    } finally {
+      if (btn && document.body.contains(btn)) {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
   }
 
   // ---- 綁定網站互動 ----
@@ -463,6 +559,7 @@
     }
   });
 
+  // 1. 新增評論（同步至雲端）
   $('modal-content').addEventListener('submit', async e => {
     if (e.target.id === 'add-review-form') {
       e.preventDefault();
@@ -476,8 +573,9 @@
           priceText === '' || !Number.isSafeInteger(price) || price < 1 || price > 99999) return toast('請檢查暱稱、星等、日期、花費（1～99999 元）及評論內容。');
       if (data.reviews.length >= 5000) return toast('已達評論數量上限。');
 
+      const maxId = data.reviews.reduce((m, r) => Math.max(m, r.id), 0);
       const newReview = {
-        id: Date.now(),
+        id: Math.max(Date.now(), maxId + 1),
         store_id: activeStore,
         nickname,
         rating,
@@ -487,55 +585,73 @@
       };
 
       if (window.db) {
-        const submitBtn = e.target.querySelector('button[type="submit"]');
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = '傳送中…';
-        }
-        try {
-          justSubmittedReview = true;
-          await window.db.collection('reviews').add({
-            ...newReview,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-          });
-          toast('評論已送出並同步至雲端，所有人都能看到！');
-        } catch (err) {
-          justSubmittedReview = false;
-          console.error('寫入 Firebase 失敗：', err);
-          toast('雲端送出失敗，請檢查網路或 Firebase 規則設定。');
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = '送出評論 →';
+        await withButtonLock(e.target, '同步中…', async () => {
+          try {
+            justSubmittedReview = true;
+            await window.db.collection('reviews').doc(String(newReview.id)).set({
+              ...newReview,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            if (!Object.hasOwn(data.reviewers, nickname)) {
+              await window.db.collection('reviewers').doc(encodeURIComponent(nickname)).set({
+                nickname,
+                likes: 0,
+                views: 0
+              });
+            }
+            toast('評論已送出並同步給所有人！');
+          } catch (err) {
+            justSubmittedReview = false;
+            console.error('新增評論失敗：', err);
+            toast('雲端送出失敗，請確認已發布新版 Firebase 規則。');
           }
-        }
+        });
       } else {
-        baseData.reviews.push(newReview);
-        if (!Object.hasOwn(baseData.reviewers, nickname)) baseData.reviewers[nickname] = { likes: 0, views: 0 };
-        updateAfterChange('評論已加入，平均星等、評論均價及走勢已更新。', true);
+        localBaseData.reviews.push(newReview);
+        if (!Object.hasOwn(localBaseData.reviewers, nickname)) localBaseData.reviewers[nickname] = { likes: 0, views: 0 };
+        updateLocalFallback('評論已加入，平均星等、評論均價及走勢已更新。', true);
       }
       return;
     }
   });
 
+  // 2. 編輯現有店家（同步至雲端）
   $('admin-store-select').addEventListener('change', fillStoreEditor);
-  $('edit-store-form').addEventListener('submit', e => {
+  $('edit-store-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const store = baseData.restaurants.find(s => s.id === $('admin-store-select').value);
+    const store = model.getStore($('admin-store-select').value);
     if (!store) return toast('請先選擇店家。');
     const name = $('edit-store-name').value.trim();
     const category = $('edit-store-category').value.trim();
     const taste = $('edit-store-taste').value;
     const description = $('edit-store-description').value.trim();
     if (!name || name.length > 60 || !category || category.length > 30 || !['清淡','濃郁','辣味'].includes(taste) || description.length > 200) return toast('請檢查店家名稱、類型、口味與介紹。');
-    Object.assign(store, { name, category, taste, description });
-    updateAfterChange('店家資料已更新。');
+
+    const updatedStore = { id: store.id, name, category, taste, description };
+    if (window.db) {
+      await withButtonLock(e.target, '同步中…', async () => {
+        try {
+          justSubmittedAdmin = true;
+          await window.db.collection('restaurants').doc(store.id).set(updatedStore);
+          toast('店家資料已更新並同步給所有人！');
+        } catch (err) {
+          justSubmittedAdmin = false;
+          console.error('更新店家失敗：', err);
+          toast('雲端更新失敗，請確認已發布新版 Firebase 規則。');
+        }
+      });
+    } else {
+      const target = localBaseData.restaurants.find(s => s.id === store.id);
+      if (target) Object.assign(target, updatedStore);
+      updateLocalFallback('店家資料已更新。');
+    }
   });
 
+  // 3. 編輯既有評論（同步至雲端）
   $('admin-review-select').addEventListener('change', fillReviewEditor);
-  $('edit-review-form').addEventListener('submit', e => {
+  $('edit-review-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const targetId = $('admin-review-select').value;
-    const review = baseData.reviews.find(r => String(r.id) === targetId) || cloudReviews.find(r => String(r.id) === targetId);
+    const review = data.reviews.find(r => String(r.id) === $('admin-review-select').value);
     if (!review) return toast('請先選擇評論。');
     const nickname = $('edit-review-nickname').value.trim();
     const rating = Number($('edit-review-rating').value);
@@ -547,29 +663,86 @@
         !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) ||
         priceText === '' || !Number.isSafeInteger(price) || price < 1 || price > 99999 ||
         !comment || comment.length > 500) return toast('請檢查暱稱、星等、日期、消費金額與評論內容。');
-    Object.assign(review, { nickname, rating, date: `${date}T12:00:00+08:00`, price, comment });
-    if (!Object.hasOwn(baseData.reviewers, nickname)) baseData.reviewers[nickname] = { likes: 0, views: 0 };
-    updateAfterChange('評論已修改，平均評分、均價與走勢已更新。');
+
+    const updatedReview = {
+      id: review.id,
+      store_id: review.store_id,
+      nickname,
+      rating,
+      date: `${date}T12:00:00+08:00`,
+      price,
+      comment
+    };
+
+    if (window.db) {
+      await withButtonLock(e.target, '同步中…', async () => {
+        try {
+          justSubmittedAdmin = true;
+          const docId = reviewDocIdMap.get(review.id) || String(review.id);
+          await window.db.collection('reviews').doc(docId).set({
+            ...updatedReview,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          if (!Object.hasOwn(data.reviewers, nickname)) {
+            await window.db.collection('reviewers').doc(encodeURIComponent(nickname)).set({
+              nickname,
+              likes: 0,
+              views: 0
+            });
+          }
+          toast('評論已修改並同步給所有人！');
+        } catch (err) {
+          justSubmittedAdmin = false;
+          console.error('修改評論失敗：', err);
+          toast('雲端修改失敗，請確認已發布新版 Firebase 規則。');
+        }
+      });
+    } else {
+      const target = localBaseData.reviews.find(r => r.id === review.id);
+      if (target) Object.assign(target, updatedReview);
+      if (!Object.hasOwn(localBaseData.reviewers, nickname)) localBaseData.reviewers[nickname] = { likes: 0, views: 0 };
+      updateLocalFallback('評論已修改，平均評分、均價與走勢已更新。');
+    }
   });
 
-  $('add-store-form').addEventListener('submit', e => {
+  // 4. 新增店家（同步至雲端）
+  $('add-store-form').addEventListener('submit', async e => {
     e.preventDefault();
     const name = $('new-store-name').value.trim();
     const category = $('new-store-category').value.trim();
     const taste = $('new-store-taste').value;
     if (!name || !category || name.length > 30 || category.length > 15) return toast('請填寫正確的店家名稱與類型。');
     if (data.restaurants.length >= 200) return toast('已達店家數量上限。');
+
     const nextNumber = data.restaurants.reduce((max, store) => Math.max(max, Number(store.id.slice(1))), 0) + 1;
     const id = 'R' + String(nextNumber).padStart(3, '0');
-    baseData.restaurants.push({ id, name, category, taste, description: '歡迎留下第一則評論！' });
-    $('new-store-name').value = '';
-    updateAfterChange('新店家已建立，可以點進去寫第一則評論。');
+    const newStore = { id, name, category, taste, description: '歡迎留下第一則評論！' };
+
+    if (window.db) {
+      await withButtonLock(e.target, '同步中…', async () => {
+        try {
+          justSubmittedAdmin = true;
+          await window.db.collection('restaurants').doc(id).set(newStore);
+          $('new-store-name').value = '';
+          toast('新店家已建立並同步給所有人！');
+        } catch (err) {
+          justSubmittedAdmin = false;
+          console.error('新增店家失敗：', err);
+          toast('雲端新增失敗，請確認已發布新版 Firebase 規則。');
+        }
+      });
+    } else {
+      localBaseData.restaurants.push(newStore);
+      $('new-store-name').value = '';
+      updateLocalFallback('新店家已建立，可以點進去寫第一則評論。');
+    }
   });
 
-  $('reviewer-select').addEventListener('change', renderReviewers);
+  // 5. 修改評論者獲讚數與瀏覽數（同步至雲端）
+  $('reviewer-select').addEventListener('change', () => renderReviewers(true));
   $('reviewer-likes').addEventListener('input', renderReviewerPreview);
   $('reviewer-views').addEventListener('input', renderReviewerPreview);
-  $('edit-reviewer-form').addEventListener('submit', e => {
+  $('edit-reviewer-form').addEventListener('submit', async e => {
     e.preventDefault();
     const name = $('reviewer-select').value;
     const likes = Number($('reviewer-likes').value);
@@ -577,23 +750,66 @@
     if (!Object.hasOwn(data.reviewers, name) || $('reviewer-likes').value === '' || $('reviewer-views').value === '' ||
         !Number.isInteger(likes) || likes < 0 || likes > 100000 ||
         !Number.isInteger(views) || views < 0 || views > 10000000) return toast('獲讚與瀏覽數必須是有效的非負整數。');
-    baseData.reviewers[name] = { likes, views };
-    updateAfterChange(`「${name}」的知名度已自動更新為 ${model.getReviewerFame(name).toFixed(1)} / 100。`);
+
+    if (window.db) {
+      await withButtonLock(e.target, '同步中…', async () => {
+        try {
+          justSubmittedAdmin = true;
+          await window.db.collection('reviewers').doc(encodeURIComponent(name)).set({
+            nickname: name,
+            likes,
+            views
+          });
+          const count = model.getReviewerMetrics(name).count;
+          const fame = model.calculateFame(count, likes, views).fame;
+          toast(`「${name}」的知名度已更新為 ${fame.toFixed(1)} / 100 並同步給所有人！`);
+        } catch (err) {
+          justSubmittedAdmin = false;
+          console.error('更新知名度失敗：', err);
+          toast('雲端更新失敗，請確認已發布新版 Firebase 規則。');
+        }
+      });
+    } else {
+      localBaseData.reviewers[name] = { likes, views };
+      updateLocalFallback(`「${name}」的知名度已自動更新為 ${model.getReviewerFame(name).toFixed(1)} / 100。`);
+    }
   });
 
-  $('reset-data').addEventListener('click', () => {
-    if (!confirm('要清除這個瀏覽器中新增或修改的所有本機資料，還原成 data.js 的預設內容嗎？')) return;
-    baseData = clone(window.DEMO_DATA);
+  // 6. 還原預設資料（清除雲端異動與本機快取）
+  $('reset-data').addEventListener('click', async () => {
+    if (!confirm('要清除所有人在雲端新增或修改的店家、評論與知名度數據，將全站還原成 data.js 的預設內容嗎？')) return;
+    try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); localStorage.removeItem(OLDER_STORAGE_KEY); } catch (_) {}
+    localBaseData = clone(window.DEMO_DATA);
     if (activeStore) closeModal();
     currentCategory = '全部';
     recommendationsVisible = false;
     $('recommend-results').innerHTML = '';
-    try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); localStorage.removeItem(OLDER_STORAGE_KEY); } catch (_) {}
-    rebuildMergedData();
-    refresh();
-    toast('本機資料已還原（雲端評論仍會自動同步）。');
+
+    if (window.db) {
+      try {
+        const collections = ['restaurants', 'reviews', 'reviewers'];
+        for (const col of collections) {
+          const snap = await window.db.collection(col).get();
+          const docs = snap.docs;
+          for (let i = 0; i < docs.length; i += 400) {
+            const batch = window.db.batch();
+            docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+            await batch.commit();
+          }
+        }
+        toast('全站雲端與本機資料皆已還原為預設值。');
+      } catch (err) {
+        console.error('還原雲端資料失敗：', err);
+        toast('雲端還原失敗，請確認 Firebase 規則設定。');
+      }
+    } else {
+      rebuildMergedData();
+      refresh();
+      toast('資料已還原。');
+    }
   });
 
+  // 7. 匯出 JSON
   $('export-data').addEventListener('click', () => {
     const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(file);
@@ -607,6 +823,7 @@
     toast('已匯出目前的資料。');
   });
 
+  // 8. 匯入 JSON（同步寫入雲端）
   $('import-data').addEventListener('change', async e => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -615,13 +832,39 @@
       const imported = JSON.parse(await file.text());
       const upgraded = upgradeData(imported);
       if (!validData(upgraded)) throw Error('格式不符');
-      baseData = clone(upgraded);
-      currentCategory = '全部';
-      if (activeStore) closeModal();
-      rebuildMergedData();
-      refresh();
-      persist();
-      toast('JSON 匯入成功，店家、評論和推薦已更新。');
+
+      if (window.db) {
+        const ops = [];
+        for (const s of upgraded.restaurants) {
+          ops.push({ ref: window.db.collection('restaurants').doc(s.id), payload: s });
+        }
+        for (const r of upgraded.reviews) {
+          const docId = reviewDocIdMap.get(r.id) || String(r.id);
+          ops.push({ ref: window.db.collection('reviews').doc(docId), payload: r });
+        }
+        for (const [nickname, metrics] of Object.entries(upgraded.reviewers)) {
+          ops.push({
+            ref: window.db.collection('reviewers').doc(encodeURIComponent(nickname)),
+            payload: { nickname, likes: metrics.likes, views: metrics.views }
+          });
+        }
+        for (let i = 0; i < ops.length; i += 400) {
+          const batch = window.db.batch();
+          ops.slice(i, i + 400).forEach(op => batch.set(op.ref, op.payload));
+          await batch.commit();
+        }
+        currentCategory = '全部';
+        if (activeStore) closeModal();
+        toast('JSON 匯入成功，已同步更新至所有人的畫面！');
+      } else {
+        localBaseData = clone(upgraded);
+        currentCategory = '全部';
+        if (activeStore) closeModal();
+        rebuildMergedData();
+        refresh();
+        persistLocal();
+        toast('JSON 匯入成功，店家、評論和推薦已更新。');
+      }
     } catch (_) { toast('匯入失敗：請使用本站匯出的 JSON，或檢查資料格式。'); }
     e.target.value = '';
   });
