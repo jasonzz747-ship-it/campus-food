@@ -7,6 +7,24 @@
   <title>食在校園｜校園美食評論與推薦</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./fame.css">
+  <!-- 引入 Firebase 核心與 Firestore 套件 -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <!-- 初始化 Firebase 並建立全域資料庫連線變數 db -->
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyAqgEZ1hkQvRn6nLLH0-h67lsk0lGXJzHc",
+      authDomain: "campus-food-7b18f.firebaseapp.com",
+      projectId: "campus-food-7b18f",
+      storageBucket: "campus-food-7b18f.firebasestorage.app",
+      messagingSenderId: "282048123437",
+      appId: "1:282048123437:web:1f45fc150b00e90e20dea4",
+      measurementId: "G-1E4PRVC1Z9"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    window.db = db;
+  </script>
   <script src="./data.js" defer></script>
   <script src="./structures.js" defer></script>
   <script src="./model.js" defer></script>
