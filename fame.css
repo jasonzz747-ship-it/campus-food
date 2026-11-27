@@ -1,0 +1,32 @@
+/* 第四版：知名度計算說明／試算與排行。僅使用原生 CSS。 */
+.fame-panel { background:#fff; border:1px solid var(--line); border-radius:18px; padding:24px; }
+.fame-panel h3 { font-size:19px; margin:7px 0 8px; color:#17372d; }
+.fame-panel p { font-size:12px; color:#667e73; line-height:1.75; margin:0 0 12px; }
+.formula-row { padding:11px 0; border-bottom:1px solid #e7eee9; display:flex; flex-direction:column; gap:5px; }
+.formula-row b { font-size:12px; color:#263e33; display:flex; justify-content:space-between; }
+.formula-row b em { font-size:11px; font-style:normal; color:#16835b; }
+.formula-row code { font-size:11px; white-space:normal; word-break:break-word; background:#f0f7f1; padding:7px 8px; border-radius:7px; color:#2d6650; }
+.fame-panel .formula-note { margin:12px 0; }
+.fame-panel h4 { color:#17372d; margin:18px 0 8px; font-size:13px; }
+.fame-ranking { max-height:330px; overflow:auto; padding-right:4px; }
+.fame-rank-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #edf1ed; }
+.fame-rank-num { width:20px; flex-shrink:0; text-align:center; color:#99a9a1; font-size:12px; }
+.fame-rank-person { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.fame-rank-person b { font-size:12px; color:#233c31; overflow-wrap:anywhere; }
+.fame-rank-person small { font-size:10px; color:#84958c; }
+.fame-rank-row > strong { font-size:16px; color:#16774f; font-variant-numeric:tabular-nums; }
+.fame-preview { background:#f3f8f3; padding:12px; border-radius:12px; display:flex; flex-direction:column; gap:8px; }
+.fame-preview-header { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; }
+.fame-preview-header strong { font-size:20px; color:#18815a; font-variant-numeric:tabular-nums; }
+.fame-breakdown { display:flex; flex-wrap:wrap; gap:6px; }
+.fame-breakdown > span { display:inline-block; background:white; border:1px solid #dfeade; border-radius:7px; padding:6px 8px; font-size:11px; color:#385946; }
+.fame-preview > small { color:#617c6b; font-size:11px; }
+@media(max-width:850px) { .fame-panel { padding:19px; } }
+
+/* v5: 各則評論直接回報消費金額 */
+.review-spend {display:inline-block;margin-top:10px;padding:4px 9px;border-radius:6px;background:#edf6f0;color:#276848;font-weight:750;font-size:11px;}
+.detail-stat b {overflow-wrap:anywhere;}
+@media(max-width:550px){.review-form-grid{grid-template-columns:1fr 1fr;}.review-form-grid .field-group:first-child{grid-column:1/-1;}}
+
+.review-form-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+@media(max-width:550px){.review-form-grid .field-group:first-child{grid-column:1/-1;}}

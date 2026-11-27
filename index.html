@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="食在校園：查看店家評分、最新評論、消費均價與人氣推薦。">
+  <title>食在校園｜校園美食評論與推薦</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./fame.css">
+  <script src="./data.js" defer></script>
+  <script src="./structures.js" defer></script>
+  <script src="./model.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top" aria-label="食在校園首頁"><span class="brand-mark">食</span><span>食在校園<span class="brand-en">CAMPUS EATS</span></span></a>
+      <nav aria-label="主選單" class="top-nav">
+        <a href="#explore">探索店家</a>
+        <a href="#recommend-area">人氣推薦</a>
+        <a href="#fame-explain">知名度計算</a>
+      </nav>
+      <button class="admin-entry" id="open-admin" type="button" aria-haspopup="dialog" aria-controls="admin-modal">⚙ <span>管理</span></button>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> YOUR CAMPUS FOOD GUIDE</div>
+        <h1>今天吃什麼？<br><em>讓評論</em>幫你決定。</h1>
+        <p>找餐廳、看星等、讀評論，也能依照評論者知名度推薦美食。評分、消費均價與口碑趨勢，讓今天的選擇更簡單。</p>
+        <div class="hero-actions"><a class="btn btn-primary" href="#explore">開始探索 <span aria-hidden="true">↗</span></a><a class="btn btn-ghost" href="#fame-explain">了解知名度算法</a></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-glow"></div>
+        <div class="hero-fork">✳</div>
+        <div class="hero-main-emoji">🍛</div>
+        <div class="floating-card card-one"><span>★★★★★</span><b>好吃！值得回訪</b><small>來自校園美食王</small></div>
+        <div class="floating-card card-two"><div class="mini-avatar">🍽</div><div><b>人氣推薦</b><small>找出最適合的一餐</small></div><span>↗</span></div>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="店家與評論統計">
+      <div class="stat"><span class="stat-icon">▦</span><span><b id="stat-stores">6</b><small>收錄店家</small></span></div>
+      <div class="stat"><span class="stat-icon">★</span><span><b id="stat-avg">—</b><small>整體平均評分</small></span></div>
+      <div class="stat"><span class="stat-icon">✎</span><span><b id="stat-reviews">36</b><small>累積評論數</small></span></div>
+      <div class="stat stat-note"><span class="stat-icon">⌘</span><span><b>4 種</b><small>評論整理演算法</small></span></div>
+    </section>
+
+    <div class="main-layout">
+      <section id="explore" class="explore-panel">
+        <div class="section-header">
+          <div><span class="section-kicker">EXPLORE</span><h2>探索附近美食<span class="heading-dot">.</span></h2><p>依分類、星等與消費均價找到喜歡的店家。</p></div>
+          <span class="result-count" id="store-count">6 間店家</span>
+        </div>
+        <div class="filter-bar">
+          <label class="search-field"><span aria-hidden="true">⌕</span><input type="search" id="search" placeholder="搜尋店名、類型、口味…" autocomplete="off" aria-label="搜尋店家"></label>
+          <label class="sort-select"><span>排列方式</span><select id="store-sort"><option value="rating">評分最高</option><option value="fame">知名度加權最高</option><option value="price">評論均價最低</option><option value="new">店家名稱</option></select></label>
+        </div>
+        <div class="category-chips" id="categories" aria-label="餐點類型篩選"></div>
+        <div class="restaurant-grid" id="store-list"></div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="recommend-panel" id="recommend-area">
+          <div class="panel-decor" aria-hidden="true">✳</div>
+          <span class="light-kicker">★ CURATED FOR YOU</span>
+          <h2>人氣推薦<br>吃對不踩雷。</h2>
+          <p>依評論數、按讚和瀏覽數計算知名度，作為星等權重；預算則使用評論者填寫的平均消費，找出符合條件的前三名。</p>
+          <label for="budget">每餐預算 <span>NT$</span></label>
+          <input id="budget" type="number" min="0" max="100000" value="150" step="10" inputmode="numeric">
+          <label for="taste">口味偏好</label>
+          <select id="taste"><option value="不限">都可以</option><option value="清淡">清淡</option><option value="濃郁">濃郁</option><option value="辣味">辣味</option></select>
+          <button id="recommend-btn" class="btn btn-light" type="button">推薦給我 <span aria-hidden="true">→</span></button>
+          <div id="recommend-results" aria-live="polite"></div>
+          <div class="reco-method"><b>推薦如何計算？</b><span>權重 = 1 + 知名度 ÷ 25</span><span>加權星等 = Σ（星數 × 權重）÷ Σ 權重</span><small>預算以各則評論花費算出的平均消費（四捨五入）篩選，再用 Max Heap 取前三名。</small></div>
+        </section>
+        <section class="fame-panel" id="fame-explain">
+          <span class="section-kicker">FAME SCORE</span>
+          <h3>知名度怎麼算？</h3>
+          <p>由系統自動計算，不是手動指定分數。每項分數達到門檻就封頂，最高 100 分。</p>
+          <div class="formula-row"><b>發表評論數 <em>40 分</em></b><code>min(評論數 ÷ 10, 1) × 40</code></div>
+          <div class="formula-row"><b>累計獲讚數 <em>40 分</em></b><code>min(獲讚數 ÷ 100, 1) × 40</code></div>
+          <div class="formula-row"><b>累計瀏覽數 <em>20 分</em></b><code>min(瀏覽數 ÷ 1000, 1) × 20</code></div>
+          <p class="formula-note">評論數由網站中的評論統計，獲讚數與瀏覽數作為知名度計算依據。推薦權重為「1 + 知名度 ÷ 25」。</p>
+          <h4>評論者知名度排行</h4>
+          <div id="fame-ranking" class="fame-ranking" aria-live="polite"></div>
+        </section>
+        <section class="knowledge-panel">
+          <span class="section-kicker">UNDER THE HOOD</span>
+          <h3>網站背後的資料結構</h3>
+          <div class="ds-row"><span>01</span><b>Hash Table</b><small>依店家 ID 查找</small></div>
+          <div class="ds-row"><span>02</span><b>Linked List</b><small>新增與遍歷評論</small></div>
+          <div class="ds-row"><span>03</span><b>Merge Sort</b><small>新舊／好壞排序</small></div>
+          <div class="ds-row"><span>04</span><b>Max Heap</b><small>取出推薦前三名</small></div>
+          <details class="ds-details"><summary>查看 Hash Table Bucket ▾</summary><pre id="hash-debug"></pre></details>
+        </section>
+      </aside>
+    </div>
+
+
+    <footer><div><b>食在校園</b> <span>Campus Eats</span></div><p>尋找好吃的餐點，分享你的用餐心得。</p></footer>
+  </main>
+
+  <div class="modal-overlay hidden" id="store-modal" aria-hidden="true">
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <button type="button" class="modal-close" id="close-modal" aria-label="關閉店家詳情">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+  <div class="modal-overlay hidden" id="admin-modal" aria-hidden="true">
+    <div class="modal-panel admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+      <button type="button" class="modal-close" id="close-admin" aria-label="關閉資料管理">✕</button>
+    <section class="data-lab" id="data-lab">
+      <div class="section-header"><div><span class="section-kicker">DATA MANAGEMENT</span><h2 id="admin-title">資料管理<span class="heading-dot">.</span></h2><p>在此管理店家、評論與知名度數據。修改內容只保存在目前使用的瀏覽器。</p></div><span class="lab-label">可自由修改</span></div>
+      <div class="lab-grid">
+        <form class="lab-card" id="add-store-form">
+          <div class="lab-card-title"><span class="lab-icon">＋</span><div><h3>新增店家</h3><p>設定店名、類型和口味；價格由評論者提供</p></div></div>
+          <div class="field-group"><label for="new-store-name">店家名稱</label><input id="new-store-name" maxlength="30" required placeholder="例如：學餐水餃館"></div>
+          <div class="field-group"><label for="new-store-category">餐點類型</label><input id="new-store-category" maxlength="15" required value="中式"></div>
+          <div class="field-group"><label for="new-store-taste">口味</label><select id="new-store-taste"><option>清淡</option><option>濃郁</option><option>辣味</option></select></div>
+          <button class="btn btn-outline" type="submit">＋ 新增店家</button>
+        </form>
+        <div class="lab-card">
+          <div class="lab-card-title"><span class="lab-icon">✎</span><div><h3>修改知名度計算資料</h3><p>修改累計獲讚數、瀏覽數，系統自動重算知名度</p></div></div>
+          <form id="edit-reviewer-form">
+            <div class="field-group"><label for="reviewer-select">選擇評論者</label><select id="reviewer-select"></select></div>
+            <div class="field-row">
+              <div class="field-group"><label for="reviewer-likes">累計獲讚數</label><input id="reviewer-likes" type="number" min="0" max="100000" step="1" required></div>
+              <div class="field-group"><label for="reviewer-views">累計瀏覽數</label><input id="reviewer-views" type="number" min="0" max="10000000" step="1" required></div>
+            </div>
+            <div id="reviewer-preview" class="fame-preview" aria-live="polite"></div>
+            <button class="btn btn-outline" type="submit">儲存並重新計算</button>
+          </form>
+          <div class="lab-tools"><button type="button" id="export-data">匯出 JSON</button><label class="upload-btn" for="import-data">匯入 JSON<input type="file" id="import-data" accept=".json,application/json" hidden></label><button type="button" id="reset-data" class="danger-text">還原預設資料</button></div>
+        </div>
+
+        <form class="lab-card" id="edit-store-form">
+          <div class="lab-card-title"><span class="lab-icon">🏬</span><div><h3>編輯現有店家</h3><p>店名、類型、口味及介紹；平均消費由評論計算</p></div></div>
+          <div class="field-group"><label for="admin-store-select">選擇店家</label><select id="admin-store-select"></select></div>
+          <div class="field-row">
+            <div class="field-group"><label for="edit-store-name">店名</label><input id="edit-store-name" maxlength="60" required></div>
+            <div class="field-group"><label for="edit-store-category">餐點類型</label><input id="edit-store-category" maxlength="30" required></div>
+          </div>
+          <div class="field-group"><label for="edit-store-taste">口味</label><select id="edit-store-taste"><option>清淡</option><option>濃郁</option><option>辣味</option></select></div>
+          <div class="field-group"><label for="edit-store-description">店家介紹</label><textarea id="edit-store-description" maxlength="200" rows="3" placeholder="簡單介紹這間店"></textarea></div>
+          <button class="btn btn-outline" type="submit">儲存店家修改</button>
+        </form>
+        <form class="lab-card" id="edit-review-form">
+          <div class="lab-card-title"><span class="lab-icon">✍</span><div><h3>編輯既有評論</h3><p>調整星等、日期、消費與文字後，自動更新統計</p></div></div>
+          <div class="field-group"><label for="admin-review-select">選擇評論</label><select id="admin-review-select"></select></div>
+          <div class="field-row">
+            <div class="field-group"><label for="edit-review-nickname">評論者</label><input id="edit-review-nickname" maxlength="30" required></div>
+            <div class="field-group"><label for="edit-review-rating">星等</label><select id="edit-review-rating"><option value="5">5 星</option><option value="4">4 星</option><option value="3">3 星</option><option value="2">2 星</option><option value="1">1 星</option></select></div>
+          </div>
+          <div class="field-row">
+            <div class="field-group"><label for="edit-review-date">日期</label><input id="edit-review-date" type="date" required></div>
+            <div class="field-group"><label for="edit-review-price">本次消費（NT$）</label><input id="edit-review-price" type="number" min="1" max="99999" required></div>
+          </div>
+          <div class="field-group"><label for="edit-review-comment">評論內容</label><textarea id="edit-review-comment" maxlength="500" required rows="3"></textarea></div>
+          <button class="btn btn-outline" type="submit">儲存評論修改</button>
+        </form>
+      </div>
+      <p class="lab-tip">價格說明：每則評論都可以填寫本次消費金額，店家顯示的「評論均價」會自動取平均；無評論的店家顯示「尚無價格」。</p>
+      <p class="lab-tip">想調整網站初始資料，也可以修改 <code>data.js</code>。修改後按「還原預設資料」會讀取新版預設值；在此新增或編輯的資料不會同步到其他人的瀏覽器。</p>
+    </section>
+
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
