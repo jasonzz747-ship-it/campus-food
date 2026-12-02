@@ -10,10 +10,13 @@
   const html = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const rounded = value => value == null ? '—' : value.toFixed(1);
   const dateOnly = value => String(value).slice(0, 10);
-  const money = value => value == null ? '尚無價格' : `NT$ ${Math.round(value).toLocaleString('zh-TW')}`;
+  const money = value => value == null ? '尚無價格' : 'NT$ ' + Math.round(value).toLocaleString('zh-TW');
   const todayLocal = () => {
     const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
   };
   const ICONS = { '便當': '🍱', '麵食': '🍜', '日式': '🍛', '早餐': '🥪', '韓式': '🥘', '健康餐': '🥗', '中式': '🥟', '甜點': '🍰', '飲料': '🧋' };
   const iconFor = category => ICONS[category] || '🍽️';
@@ -30,7 +33,7 @@
       await image.decode();
       const maxSide = Math.max(image.naturalWidth, image.naturalHeight);
       if (!maxSide) throw Error('無法讀取圖片');
-      for (const [size, quality] of [[750,0.68],[600,0.55],[470,0.42]]) {
+      for (const [size, quality] of [[750, 0.68], [600, 0.55], [470, 0.42]]) {
         const ratio = Math.min(1, size / maxSide);
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
@@ -50,7 +53,7 @@
       const parts = line.split('|').map(s => s.trim());
       const price = Number(parts[1]);
       if (parts.length !== 2 || !parts[0] || parts[0].length > 50 || !Number.isSafeInteger(price) || price < 1 || price > 99999) {
-        throw Error(`菜單第 ${index+1} 行格式錯誤，應填「品項 | 價格」。`);
+        throw Error(`菜單第 ${index + 1} 行格式錯誤，應填「品項 | 價格」。`);
       }
       return { name: parts[0], price };
     });
@@ -65,7 +68,7 @@
     const hours = read('hours');
     const address = read('address');
     const phone = read('phone');
-    if (!name || name.length > 60 || !category || category.length > 30 || !['清淡','濃郁','辣味'].includes(taste) || description.length > 200 || hours.length > 120 || address.length > 160 || phone.length > 40) {
+    if (!name || name.length > 60 || !category || category.length > 30 || !['清淡', '濃郁', '辣味'].includes(taste) || description.length > 200 || hours.length > 120 || address.length > 160 || phone.length > 40) {
       throw Error('請檢查店家名稱、類型、口味及其他欄位的長度。');
     }
     const menu = parseMenu(read('menu'));
@@ -91,7 +94,7 @@
     const ids = new Set();
     for (const s of data.restaurants) {
       if (!s || typeof s.id !== 'string' || !/^R\d{3,7}$/.test(s.id) || ids.has(s.id) || typeof s.name !== 'string' || s.name.length > 60 || !s.name ||
-          typeof s.category !== 'string' || s.category.length > 30 || typeof s.taste !== 'string' || !['清淡','濃郁','辣味'].includes(s.taste) ||
+          typeof s.category !== 'string' || s.category.length > 30 || typeof s.taste !== 'string' || !['清淡', '濃郁', '辣味'].includes(s.taste) ||
           (s.description != null && (typeof s.description !== 'string' || s.description.length > 200)) ||
           (s.hours != null && (typeof s.hours !== 'string' || s.hours.length > 120)) ||
           (s.address != null && (typeof s.address !== 'string' || s.address.length > 160)) ||
@@ -362,14 +365,14 @@
   function renderAdminReviews(refillInputs = true) {
     const select = $('admin-review-select');
     const old = select.value;
-    const ordered = window.DS.mergeSort(data.reviews, (a,b)=>b.id-a.id);
+    const ordered = window.DS.mergeSort(data.reviews, (a, b) => b.id - a.id);
     select.innerHTML = ordered.map(r => `<option value="${r.id}">#${r.id} · ${html(model.getStore(r.store_id)?.name || '店家')} · ${html(r.nickname)} · ${r.rating}★</option>`).join('');
     if (data.reviews.some(r => String(r.id) === old)) select.value = old;
     if (refillInputs) fillReviewEditor();
   }
 
   function fillReviewEditor() {
-    const review = data.reviews.find(r=>String(r.id)===$('admin-review-select').value);
+    const review = data.reviews.find(r => String(r.id) === $('admin-review-select').value);
     for (const id of ['edit-review-nickname', 'edit-review-rating', 'edit-review-date', 'edit-review-price', 'edit-review-items', 'edit-review-comment', 'edit-review-photo', 'edit-review-photo-remove']) $(id).disabled = !review;
     $('edit-review-nickname').value = review?.nickname || '';
     $('edit-review-rating').value = String(review?.rating || 5);
@@ -403,15 +406,15 @@
     let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="每日平均星等折線圖，數值從 1 至 5 星">`;
     for (let i = 1; i <= 5; i++) {
       const y = yAt(i);
-      svg += `<line x1="${l}" x2="${w-r}" y1="${y}" y2="${y}" stroke="#dfe9de" stroke-dasharray="4 4"/>`;
-      svg += `<text x="${l-15}" y="${y+4}" font-size="11" fill="#82958b" text-anchor="middle">${i}</text>`;
+      svg += `<line x1="${l}" x2="${w - r}" y1="${y}" y2="${y}" stroke="#dfe9de" stroke-dasharray="4 4"/>`;
+      svg += `<text x="${l - 15}" y="${y + 4}" font-size="11" fill="#82958b" text-anchor="middle">${i}</text>`;
     }
     if (values.length > 1) svg += `<polyline points="${coordinates}" fill="none" stroke="#27845f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
     const every = Math.max(1, Math.ceil(points.length / 6));
     for (let i = 0; i < values.length; i++) {
       const v = values[i];
       svg += `<circle cx="${v.x}" cy="${v.y}" r="5" stroke="white" stroke-width="2" fill="#1e8a63"><title>${html(v.p.day)}：${v.p.average.toFixed(2)} 星（${v.p.count} 則）</title></circle>`;
-      if (i % every === 0 || i === values.length - 1) svg += `<text x="${v.x}" y="${h-11}" font-size="10" fill="#73897b" text-anchor="middle">${html(v.p.day.slice(5))}</text>`;
+      if (i % every === 0 || i === values.length - 1) svg += `<text x="${v.x}" y="${h - 11}" font-size="10" fill="#73897b" text-anchor="middle">${html(v.p.day.slice(5))}</text>`;
     }
     return svg + '</svg>';
   }
@@ -431,7 +434,7 @@
     const stats = model.getStats(store.id);
     const reviews = model.getReviews(store.id, reviewOrder);
     const points = model.ratingTrend(store.id);
-    const sorts = [['new','最新評論'],['old','最舊評論'],['good','好評優先'],['bad','負評優先']];
+    const sorts = [['new', '最新評論'], ['old', '最舊評論'], ['good', '好評優先'], ['bad', '負評優先']];
     $('modal-content').innerHTML = `
       <div class="modal-cover"><span class="big-emoji">${iconFor(store.category)}</span><div class="modal-cover-copy"><span class="section-kicker">STORE DETAILS · ${html(store.id)}</span><h2 id="detail-title">${html(store.name)}</h2><p>${html(store.category)} · ${html(store.taste)}口味 · 評論均價 ${money(stats.averagePrice)}（${stats.count} 筆）</p><button type="button" class="detail-favorite ${favorites.has(store.id) ? 'is-favorite' : ''}" data-favorite-id="${html(store.id)}">${favorites.has(store.id) ? '♥ 已加入最愛' : '♡ 加入我的最愛'}</button></div></div>
       <div class="modal-content-inner">
@@ -445,8 +448,8 @@
           ${(store.menu || []).length ? `<div class="menu-grid">${store.menu.map((item, index) => `<div class="menu-item"><div><b>${html(item.name)}</b><span>NT$ ${item.price}</span></div><button type="button" data-add-menu="${index}" class="menu-add" aria-label="加入 ${html(item.name)}">＋ 加入</button></div>`).join('')}</div><div id="order-cart" class="order-cart"></div>` : '<p class="inline-note">店家尚未提供菜單。</p>'}
         </section>
         <div class="detail-heading"><div><h3>每日評分走勢</h3><p>每個點代表該日期所有評論的平均星等</p></div></div>
-        <div class="chart-container">${trendSVG(points)}<p class="chart-caption">${points.length ? `日期 ${html(points[0].day)} ～ ${html(points[points.length-1].day)} · 共 ${points.length} 個有評論的日期` : '尚無資料'}</p></div>
-        <div class="detail-heading"><div><h3>大家的評論</h3><p>按日期或星等排序</p></div><select id="review-order" aria-label="評論排序">${sorts.map(([value,label]) => `<option value="${value}" ${value === reviewOrder ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
+        <div class="chart-container">${trendSVG(points)}<p class="chart-caption">${points.length ? `日期 ${html(points[0].day)} ～ ${html(points[points.length - 1].day)} · 共 ${points.length} 個有評論的日期` : '尚無資料'}</p></div>
+        <div class="detail-heading"><div><h3>大家的評論</h3><p>按日期或星等排序</p></div><select id="review-order" aria-label="評論排序">${sorts.map(([value, label]) => `<option value="${value}" ${value === reviewOrder ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
         <div class="review-stack">${reviews.length ? reviews.map(reviewHTML).join('') : '<div class="empty-card">這間店還沒有評論，你可以留下第一則！</div>'}</div>
         <form id="add-review-form" class="review-form"><h3>✎ 新增評論</h3><div class="review-form-grid">
           <div class="field-group"><label for="review-nickname">評論者暱稱</label><input id="review-nickname" maxlength="30" required placeholder="例如：小美"></div>
@@ -493,11 +496,11 @@
     const output = $('order-cart');
     if (!output || !activeStore) return;
     const menu = model.getStore(activeStore)?.menu || [];
-    const rows = Object.keys(cart).filter(key => cart[key] > 0 && menu[Number(key)]).map(key => ({index:Number(key), item:menu[Number(key)], quantity:cart[key]}));
+    const rows = Object.keys(cart).filter(key => cart[key] > 0 && menu[Number(key)]).map(key => ({ index: Number(key), item: menu[Number(key)], quantity: cart[key] }));
     if (!rows.length) { output.innerHTML = '<p class="inline-note">還沒有選擇餐點，按上方「加入」開始。</p>'; return; }
-    const total = rows.reduce((sum,row)=>sum+row.item.price*row.quantity,0);
-    output.innerHTML = `<div class="order-head"><b>點餐清單</b><small>目前共 ${rows.reduce((sum,row)=>sum+row.quantity,0)} 份</small></div>
-      ${rows.map(row => `<div class="order-row"><span>${html(row.item.name)} <small>NT$ ${row.item.price}</small></span><span class="qty-controls"><button type="button" data-cart-delta="-1" data-cart-index="${row.index}" aria-label="減少 ${html(row.item.name)}">−</button><b>${row.quantity}</b><button type="button" data-cart-delta="1" data-cart-index="${row.index}" aria-label="增加 ${html(row.item.name)}">＋</button></span><strong>NT$ ${row.item.price*row.quantity}</strong></div>`).join('')}
+    const total = rows.reduce((sum, row) => sum + row.item.price * row.quantity, 0);
+    output.innerHTML = `<div class="order-head"><b>點餐清單</b><small>目前共 ${rows.reduce((sum, row) => sum + row.quantity, 0)} 份</small></div>
+      ${rows.map(row => `<div class="order-row"><span>${html(row.item.name)} <small>NT$ ${row.item.price}</small></span><span class="qty-controls"><button type="button" data-cart-delta="-1" data-cart-index="${row.index}" aria-label="減少 ${html(row.item.name)}">−</button><b>${row.quantity}</b><button type="button" data-cart-delta="1" data-cart-index="${row.index}" aria-label="增加 ${html(row.item.name)}">＋</button></span><strong>NT$ ${row.item.price * row.quantity}</strong></div>`).join('')}
       <div class="order-total"><b>合計 NT$ ${total}</b><button type="button" id="finish-order" class="btn btn-primary">產生點餐清單</button></div>
       <small class="order-disclaimer">此功能僅產生清單，不會送單、收款或通知店家。</small>
       <div id="order-confirmation" role="status"></div>`;
@@ -506,8 +509,8 @@
   function changeCart(index, delta) {
     const menu = model.getStore(activeStore)?.menu || [];
     if (!Number.isSafeInteger(index) || index < 0 || index >= menu.length) return;
-    const next = Math.min(20,Math.max(0,(cart[index]||0)+delta));
-    if (next) cart[index]=next; else delete cart[index];
+    const next = Math.min(20, Math.max(0, (cart[index] || 0) + delta));
+    if (next) cart[index] = next; else delete cart[index];
     renderCart();
   }
 
@@ -515,7 +518,8 @@
     if (!model.getStore(id)) return;
     if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
     saveFavorites();
-    renderCategories(); renderStores();
+    renderCategories();
+    renderStores();
     $('favorites-count').textContent = favorites.size;
     if (activeStore === id) {
       const button = document.querySelector('#modal-content .detail-favorite');
@@ -570,7 +574,6 @@
   function initFirebaseSync() {
     if (!window.db) return;
 
-    // 1. 監聽店家新增、完整資訊與菜單更新
     window.db.collection('restaurants').onSnapshot(
       snapshot => {
         const nextStores = new Map();
@@ -579,7 +582,7 @@
           const id = typeof d?.id === 'string' ? d.id : doc.id;
           if (!/^R\d{3,7}$/.test(id) || typeof d?.name !== 'string' || !d.name || d.name.length > 60 ||
               typeof d?.category !== 'string' || !d.category || d.category.length > 30 ||
-              !['清淡','濃郁','辣味'].includes(d?.taste)) return;
+              !['清淡', '濃郁', '辣味'].includes(d?.taste)) return;
           const menu = Array.isArray(d.menu)
             ? d.menu
                 .filter(item => item && typeof item.name === 'string' && item.name && item.name.length <= 50 && Number.isSafeInteger(Number(item.price)) && Number(item.price) >= 1 && Number(item.price) <= 99999)
@@ -606,7 +609,6 @@
       err => console.error('restaurants 同步失敗：', err)
     );
 
-    // 2. 監聽評論（含消費項目與照片縮圖）
     window.db.collection('reviews').onSnapshot(
       snapshot => {
         const nextReviews = new Map();
@@ -617,7 +619,7 @@
           const rating = Number(d.rating);
           const price = Number(d.price);
           const id = Number.isSafeInteger(d.id) && d.id > 0 ? d.id : null;
-          const date = typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d.date) ? d.date : `${todayLocal()}T12:00:00+08:00`;
+          const date = typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d.date) ? d.date : todayLocal() + 'T12:00:00+08:00';
           if (!id || !Number.isInteger(rating) || rating < 1 || rating > 5 || !Number.isSafeInteger(price) || price < 1 || price > 99999) return;
           const items = typeof d.items === 'string' ? d.items.slice(0, 160) : '';
           const photo = typeof d.photo === 'string' && validPhoto(d.photo) ? d.photo : '';
@@ -643,7 +645,6 @@
       err => console.error('reviews 同步失敗：', err)
     );
 
-    // 3. 監聽評論者知名度數據（獲讚數、瀏覽數）
     window.db.collection('reviewers').onSnapshot(
       snapshot => {
         const nextReviewers = new Map();
@@ -689,7 +690,9 @@
     if (e.target.closest('[data-only-favorites]')) {
       favoritesOnly = !favoritesOnly;
       $('favorites-toggle').setAttribute('aria-pressed', String(favoritesOnly));
-      renderCategories(); renderStores(); return;
+      renderCategories();
+      renderStores();
+      return;
     }
     const btn = e.target.closest('[data-category]');
     if (!btn) return;
@@ -712,8 +715,9 @@
   $('favorites-toggle').addEventListener('click', () => {
     favoritesOnly = !favoritesOnly;
     $('favorites-toggle').setAttribute('aria-pressed', String(favoritesOnly));
-    renderCategories(); renderStores();
-    $('explore').scrollIntoView({behavior:'smooth',block:'start'});
+    renderCategories();
+    renderStores();
+    $('explore').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   $('recommend-results').addEventListener('click', storeButtonClick);
@@ -731,13 +735,13 @@
     const favorite = e.target.closest('[data-favorite-id]');
     if (favorite) return toggleFavorite(favorite.dataset.favoriteId);
     const add = e.target.closest('[data-add-menu]');
-    if (add) return changeCart(Number(add.dataset.addMenu),1);
+    if (add) return changeCart(Number(add.dataset.addMenu), 1);
     const change = e.target.closest('[data-cart-delta]');
     if (change) return changeCart(Number(change.dataset.cartIndex), Number(change.dataset.cartDelta));
     if (e.target.closest('#finish-order')) {
       const store = model.getStore(activeStore);
-      const orderLines = Object.keys(cart).filter(k=>cart[k]>0).map(k=>({item:store.menu[Number(k)],qty:cart[k]}));
-      const text = [store.name, ...orderLines.map(r=>`${r.item.name} × ${r.qty}＝NT$ ${r.item.price*r.qty}`), `合計 NT$ ${orderLines.reduce((a,r)=>a+r.qty*r.item.price,0)}`].join('\n');
+      const orderLines = Object.keys(cart).filter(k => cart[k] > 0).map(k => ({ item: store.menu[Number(k)], qty: cart[k] }));
+      const text = [store.name, ...orderLines.map(r => `${r.item.name} × ${r.qty}＝NT$ ${r.item.price * r.qty}`), `合計 NT$ ${orderLines.reduce((a, r) => a + r.qty * r.item.price, 0)}`].join('\n');
       $('order-confirmation').innerHTML = '<p class="order-confirmed">✓ 點餐清單已建立（不會實際送單）</p><button type="button" id="copy-order" class="btn btn-outline">複製清單</button>';
       $('copy-order').addEventListener('click', async () => {
         try { await navigator.clipboard.writeText(text); toast('已複製點餐清單。'); }
@@ -756,7 +760,6 @@
     }
   });
 
-  // 1. 新增評論（含消費項目與照片縮圖，同步至雲端）
   $('modal-content').addEventListener('submit', async e => {
     if (e.target.id === 'add-review-form') {
       e.preventDefault();
@@ -786,7 +789,7 @@
           items,
           photo,
           comment,
-          date: `${day}T12:00:00+08:00`
+          date: day + 'T12:00:00+08:00'
         };
 
         if (window.db) {
@@ -816,7 +819,8 @@
           if (!persistLocal()) {
             localBaseData.reviews.pop();
             if (!existed) delete localBaseData.reviewers[nickname];
-            rebuildMergedData(); refresh();
+            rebuildMergedData();
+            refresh();
             return toast('照片或評論超出瀏覽器儲存容量，請換小一點的照片。');
           }
           updateLocalFallback('評論已加入，平均評分、均價與評分走勢已更新。', true);
@@ -826,7 +830,6 @@
     }
   });
 
-  // 2. 編輯現有店家（含完整資訊與菜單，同步至雲端）
   $('admin-store-select').addEventListener('change', fillStoreEditor);
   $('edit-store-form').addEventListener('submit', async e => {
     e.preventDefault();
@@ -858,11 +861,10 @@
     }
   });
 
-  // 3. 編輯既有評論（含消費項目與照片更換／移除，同步至雲端）
   $('admin-review-select').addEventListener('change', fillReviewEditor);
   $('edit-review-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const review = data.reviews.find(r=>String(r.id)===$('admin-review-select').value);
+    const review = data.reviews.find(r => String(r.id) === $('admin-review-select').value);
     if (!review) return toast('請先選擇評論。');
     const nickname = $('edit-review-nickname').value.trim();
     const rating = Number($('edit-review-rating').value);
@@ -886,7 +888,7 @@
         store_id: review.store_id,
         nickname,
         rating,
-        date: `${date}T12:00:00+08:00`,
+        date: date + 'T12:00:00+08:00',
         price,
         items,
         photo,
@@ -920,7 +922,8 @@
         if (target) Object.assign(target, updatedReview);
         if (!persistLocal()) {
           if (target && previous) Object.assign(target, previous);
-          rebuildMergedData(); refresh();
+          rebuildMergedData();
+          refresh();
           return toast('儲存容量不足，請移除部分照片後重試。');
         }
         if (!Object.hasOwn(localBaseData.reviewers, nickname)) localBaseData.reviewers[nickname] = { likes: 0, views: 0 };
@@ -929,7 +932,6 @@
     });
   });
 
-  // 4. 新增店家（含完整資訊與菜單，同步至雲端）
   $('add-store-form').addEventListener('submit', async e => {
     e.preventDefault();
     let fields;
@@ -971,7 +973,6 @@
     }
   });
 
-  // 5. 修改評論者獲讚數與瀏覽數（同步至雲端）
   $('reviewer-select').addEventListener('change', () => renderReviewers(true));
   $('reviewer-likes').addEventListener('input', renderReviewerPreview);
   $('reviewer-views').addEventListener('input', renderReviewerPreview);
@@ -1008,7 +1009,6 @@
     }
   });
 
-  // 6. 還原預設資料（清除雲端異動與本機快取）
   $('reset-data').addEventListener('click', async () => {
     if (!confirm('要清除所有人在雲端新增或修改的店家、評論與知名度數據，將全站還原成 data.js 的預設內容嗎？')) return;
     try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); localStorage.removeItem(OLDER_STORAGE_KEY); localStorage.removeItem(FAVORITES_KEY); } catch (_) {}
@@ -1044,7 +1044,6 @@
     }
   });
 
-  // 7. 匯出 JSON
   $('export-data').addEventListener('click', () => {
     const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(file);
@@ -1058,11 +1057,10 @@
     toast('已匯出目前的資料。');
   });
 
-  // 8. 匯入 JSON（同步寫入雲端）
   $('import-data').addEventListener('change', async e => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 7000000) { toast('JSON 檔案太大（上限 7 MB）。'); e.target.value=''; return; }
+    if (file.size > 7000000) { toast('JSON 檔案太大（上限 7 MB）。'); e.target.value = ''; return; }
     try {
       const imported = JSON.parse(await file.text());
       const upgraded = upgradeData(imported);
