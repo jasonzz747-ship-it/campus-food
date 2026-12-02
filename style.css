@@ -21,3 +21,22 @@
 .admin-panel .data-lab .lab-tip{line-height:1.65}
 @media (max-width:760px){.admin-panel .lab-grid{grid-template-columns:1fr}.admin-panel .data-lab{padding:26px 17px 24px}}
 @media (max-width:550px){.admin-entry{padding:8px 12px;font-size:11px}.admin-panel{max-height:96vh}.admin-panel .data-lab{padding:20px 12px}.admin-panel .lab-card{padding:17px}.admin-panel .lab-card-title{padding-right:8px}.admin-panel .section-header h2{font-size:24px}.admin-panel .section-header{padding-right:38px}}
+
+/* 第七版：消費項目、相片評論、菜單、最愛與點餐清單 */
+.favorites-entry{margin-left:auto;background:#fff9ed;color:#906523;border-color:#f1e0b4}.favorites-entry[aria-pressed="true"]{background:#f6e7c1}
+.favorites-entry b{background:#f4e4bc;border-radius:40px;padding:1px 6px;min-width:20px;text-align:center;font-size:11px}
+.top-nav{margin-left:auto}.topbar-inner{gap:13px}
+.store-heading h3{min-width:0}.store-badges{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.favorite-btn{border:1px solid #e6d8cd;background:#fff;color:#9f867b;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:21px;line-height:1}
+.favorite-btn.is-favorite,.detail-favorite.is-favorite{color:#cf695d;background:#fff0ed;border-color:#ebc0ba}
+.fav-chip{color:#98654b}.fav-chip.active{background:#fbe9df;border-color:#e5afa3;color:#9b4b3b}
+.detail-favorite{background:#f8fbf6;border:1px solid #cbdccc;border-radius:30px;font-weight:800;font-size:12px;color:#456e55;padding:7px 13px;margin-top:9px}
+.modal-cover-copy{min-width:0}.store-information,.menu-section{border:1px solid #e5ede7;background:#fbfdfb;border-radius:15px;padding:18px 19px;margin-bottom:20px}
+.store-information h3,.menu-section h3{font-size:17px;margin:0 0 13px}.menu-section .detail-heading{margin:0 0 12px}
+.info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.info-grid>div{min-width:0;display:flex;flex-direction:column;gap:4px}.info-grid small{font-size:11px;color:#8b9a90}.info-grid b{font-size:13px;overflow-wrap:anywhere}
+.menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.menu-item{display:flex;align-items:center;justify-content:space-between;background:white;border:1px solid #e1eae2;border-radius:12px;gap:10px;padding:12px}.menu-item b{display:block;font-size:13px}.menu-item span{display:block;color:#257b54;font-weight:800;font-size:12px}.menu-add{border:1px solid #cae5d4;border-radius:9px;background:#eff9ef;color:#20744e;font-size:12px;font-weight:800;white-space:nowrap;padding:7px 9px}
+.order-cart{border-top:1px dashed #d4e5d6;margin-top:15px;padding-top:14px}.order-head,.order-total{display:flex;align-items:center;justify-content:space-between;gap:10px}.order-head small{color:#8c9e90}.order-row{display:grid;grid-template-columns:minmax(0,1fr) auto 96px;align-items:center;gap:12px;border-bottom:1px solid #e7eee5;padding:10px 0;font-size:12px}.order-row span:first-child{font-weight:750}.order-row small{display:block;color:#7d8b80;font-size:10px}.order-row strong{text-align:right;font-size:12px}.qty-controls{display:flex;align-items:center;gap:8px}.qty-controls button{width:26px;height:26px;border:1px solid #cddfd0;background:white;color:#28684b;border-radius:7px}.order-total{margin-top:15px}.order-total b{font-size:16px}.order-total .btn{min-height:38px;padding:7px 12px;font-size:12px}.order-disclaimer{display:block;margin-top:8px;color:#8b978e;font-size:11px}.order-confirmed{color:#16764c;font-size:12px;font-weight:800}
+.review-items{font-size:12px;background:#f2f7f1;padding:8px 10px;border-radius:8px;color:#476f56;white-space:pre-wrap;overflow-wrap:anywhere}.review-photo{display:block;width:min(280px,100%);aspect-ratio:4/3;object-fit:cover;border-radius:10px;margin:10px 0;border:1px solid #dfe8e0}
+.field-help{font-size:11px;color:#809387;line-height:1.5}.checkbox-inline{font-size:12px!important;font-weight:550!important;display:flex;gap:8px;align-items:center;margin-top:5px}.checkbox-inline input{width:auto!important;height:auto!important}
+@media(max-width:900px){.favorites-entry{margin-left:auto}.topbar-inner{gap:9px}.top-nav{gap:12px}}
+@media(max-width:550px){.favorites-entry span{display:none}.favorites-entry{padding:8px 9px}.favorites-entry b{font-size:10px}.store-heading h3{font-size:15px}.info-grid{grid-template-columns:1fr}.menu-grid{grid-template-columns:1fr}.order-row{grid-template-columns:minmax(0,1fr) 82px 80px;gap:5px}.modal-cover{padding-right:41px}}

@@ -39,6 +39,7 @@
         <a href="#recommend-area">人氣推薦</a>
         <a href="#fame-explain">知名度計算</a>
       </nav>
+      <button class="admin-entry favorites-entry" id="favorites-toggle" type="button" aria-pressed="false">♡ <span>我的最愛</span> <b id="favorites-count">0</b></button>
       <button class="admin-entry" id="open-admin" type="button" aria-haspopup="dialog" aria-controls="admin-modal">⚙ <span>管理</span></button>
     </div>
   </header>
@@ -64,7 +65,7 @@
       <div class="stat"><span class="stat-icon">▦</span><span><b id="stat-stores">6</b><small>收錄店家</small></span></div>
       <div class="stat"><span class="stat-icon">★</span><span><b id="stat-avg">—</b><small>整體平均評分</small></span></div>
       <div class="stat"><span class="stat-icon">✎</span><span><b id="stat-reviews">36</b><small>累積評論數</small></span></div>
-      <div class="stat stat-note"><span class="stat-icon">⌘</span><span><b>4 種</b><small>評論整理演算法</small></span></div>
+      <div class="stat stat-note"><span class="stat-icon">⌘</span><span><b>4 項</b><small>資料結構核心</small></span></div>
     </section>
 
     <div class="main-layout">
@@ -135,11 +136,35 @@
       <div class="section-header"><div><span class="section-kicker">DATA MANAGEMENT</span><h2 id="admin-title">資料管理<span class="heading-dot">.</span></h2><p>在此管理店家、評論與知名度數據。修改內容只保存在目前使用的瀏覽器。</p></div><span class="lab-label">可自由修改</span></div>
       <div class="lab-grid">
         <form class="lab-card" id="add-store-form">
-          <div class="lab-card-title"><span class="lab-icon">＋</span><div><h3>新增店家</h3><p>設定店名、類型和口味；價格由評論者提供</p></div></div>
-          <div class="field-group"><label for="new-store-name">店家名稱</label><input id="new-store-name" maxlength="30" required placeholder="例如：學餐水餃館"></div>
-          <div class="field-group"><label for="new-store-category">餐點類型</label><input id="new-store-category" maxlength="15" required value="中式"></div>
+          <div class="lab-card-title"><span class="lab-icon">＋</span><div><h3>新增店家</h3><p>一次填寫完整店家資訊與菜單；平均消費由評論計算</p></div></div>
+          <div class="field-row">
+            <div class="field-group"><label for="new-store-name">店名</label><input id="new-store-name" maxlength="60" required placeholder="例如：學餐水餃館"></div>
+            <div class="field-group"><label for="new-store-category">餐點類型</label><input id="new-store-category" maxlength="30" required placeholder="例如：中式"></div>
+          </div>
           <div class="field-group"><label for="new-store-taste">口味</label><select id="new-store-taste"><option>清淡</option><option>濃郁</option><option>辣味</option></select></div>
+          <div class="field-group"><label for="new-store-description">店家介紹</label><textarea id="new-store-description" maxlength="200" rows="3" placeholder="簡單介紹這間店"></textarea></div>
+          <div class="field-group"><label for="new-store-hours">營業時間</label><input id="new-store-hours" maxlength="120" placeholder="例如：週一～週五 11:00–20:00"></div>
+          <div class="field-group"><label for="new-store-address">地址／位置</label><input id="new-store-address" maxlength="160" placeholder="例如：校園美食街 A01"></div>
+          <div class="field-group"><label for="new-store-phone">電話</label><input id="new-store-phone" maxlength="40" placeholder="例如：07-123-4567（可留白）"></div>
+          <div class="field-group"><label for="new-store-menu">菜單（每行「品項 | 價格」）</label><textarea id="new-store-menu" rows="5" placeholder="雞腿便當 | 95
+加蛋 | 15"></textarea><small class="field-help">價格以菜單為準；店家顯示的平均消費仍來自評論，不受菜單影響。</small></div>
           <button class="btn btn-outline" type="submit">＋ 新增店家</button>
+        </form>
+        <form class="lab-card" id="edit-store-form">
+          <div class="lab-card-title"><span class="lab-icon">🏬</span><div><h3>編輯現有店家</h3><p>修改完整店家資訊與菜單；平均消費由評論計算</p></div></div>
+          <div class="field-group"><label for="admin-store-select">選擇店家</label><select id="admin-store-select"></select></div>
+          <div class="field-row">
+            <div class="field-group"><label for="edit-store-name">店名</label><input id="edit-store-name" maxlength="60" required></div>
+            <div class="field-group"><label for="edit-store-category">餐點類型</label><input id="edit-store-category" maxlength="30" required></div>
+          </div>
+          <div class="field-group"><label for="edit-store-taste">口味</label><select id="edit-store-taste"><option>清淡</option><option>濃郁</option><option>辣味</option></select></div>
+          <div class="field-group"><label for="edit-store-description">店家介紹</label><textarea id="edit-store-description" maxlength="200" rows="3" placeholder="簡單介紹這間店"></textarea></div>
+          <div class="field-group"><label for="edit-store-hours">營業時間</label><input id="edit-store-hours" maxlength="120" placeholder="例如：週一～週五 11:00–20:00"></div>
+          <div class="field-group"><label for="edit-store-address">地址／位置</label><input id="edit-store-address" maxlength="160" placeholder="例如：校園美食街 A01"></div>
+          <div class="field-group"><label for="edit-store-phone">電話</label><input id="edit-store-phone" maxlength="40" placeholder="例如：07-123-4567（可留白）"></div>
+          <div class="field-group"><label for="edit-store-menu">菜單（每行「品項 | 價格」）</label><textarea id="edit-store-menu" rows="5" placeholder="雞腿便當 | 95
+加蛋 | 15"></textarea><small class="field-help">價格以菜單為準；店家顯示的平均消費仍來自評論，不受菜單影響。</small></div>
+          <button class="btn btn-outline" type="submit">儲存店家修改</button>
         </form>
         <div class="lab-card">
           <div class="lab-card-title"><span class="lab-icon">✎</span><div><h3>修改知名度計算資料</h3><p>修改累計獲讚數、瀏覽數，系統自動重算知名度</p></div></div>
@@ -155,17 +180,7 @@
           <div class="lab-tools"><button type="button" id="export-data">匯出 JSON</button><label class="upload-btn" for="import-data">匯入 JSON<input type="file" id="import-data" accept=".json,application/json" hidden></label><button type="button" id="reset-data" class="danger-text">還原預設資料</button></div>
         </div>
 
-        <form class="lab-card" id="edit-store-form">
-          <div class="lab-card-title"><span class="lab-icon">🏬</span><div><h3>編輯現有店家</h3><p>店名、類型、口味及介紹；平均消費由評論計算</p></div></div>
-          <div class="field-group"><label for="admin-store-select">選擇店家</label><select id="admin-store-select"></select></div>
-          <div class="field-row">
-            <div class="field-group"><label for="edit-store-name">店名</label><input id="edit-store-name" maxlength="60" required></div>
-            <div class="field-group"><label for="edit-store-category">餐點類型</label><input id="edit-store-category" maxlength="30" required></div>
-          </div>
-          <div class="field-group"><label for="edit-store-taste">口味</label><select id="edit-store-taste"><option>清淡</option><option>濃郁</option><option>辣味</option></select></div>
-          <div class="field-group"><label for="edit-store-description">店家介紹</label><textarea id="edit-store-description" maxlength="200" rows="3" placeholder="簡單介紹這間店"></textarea></div>
-          <button class="btn btn-outline" type="submit">儲存店家修改</button>
-        </form>
+
         <form class="lab-card" id="edit-review-form">
           <div class="lab-card-title"><span class="lab-icon">✍</span><div><h3>編輯既有評論</h3><p>調整星等、日期、消費與文字後，自動更新統計</p></div></div>
           <div class="field-group"><label for="admin-review-select">選擇評論</label><select id="admin-review-select"></select></div>
@@ -177,11 +192,13 @@
             <div class="field-group"><label for="edit-review-date">日期</label><input id="edit-review-date" type="date" required></div>
             <div class="field-group"><label for="edit-review-price">本次消費（NT$）</label><input id="edit-review-price" type="number" min="1" max="99999" required></div>
           </div>
+          <div class="field-group"><label for="edit-review-items">本次消費項目</label><input id="edit-review-items" maxlength="160" placeholder="例如：雞腿飯、滷蛋"></div>
           <div class="field-group"><label for="edit-review-comment">評論內容</label><textarea id="edit-review-comment" maxlength="500" required rows="3"></textarea></div>
+          <div class="field-group"><label for="edit-review-photo">更換評論照片</label><input id="edit-review-photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-describedby="edit-photo-hint"><small id="edit-photo-hint" class="field-help">有上傳新照片才會替換；照片會先縮圖再儲存。</small><label class="checkbox-inline"><input id="edit-review-photo-remove" type="checkbox"> 移除現有照片</label></div>
           <button class="btn btn-outline" type="submit">儲存評論修改</button>
         </form>
       </div>
-      <p class="lab-tip">價格說明：每則評論都可以填寫本次消費金額，店家顯示的「評論均價」會自動取平均；無評論的店家顯示「尚無價格」。</p>
+      <p class="lab-tip">價格說明：每則評論都可以填寫消費項目及花費，店家顯示的「評論均價」會自動取平均；菜單價格用於點餐清單，兩者各自獨立。</p>
       <p class="lab-tip">想調整網站初始資料，也可以修改 <code>data.js</code>。修改後按「還原預設資料」會讀取新版預設值；在此新增或編輯的資料不會同步到其他人的瀏覽器。</p>
     </section>
 
